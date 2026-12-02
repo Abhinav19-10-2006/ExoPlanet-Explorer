@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - HWO Exoplanet Navigator</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0c0e1a, #1a1d2e, #2a2d42);
+            min-height: 100vh;
+            color: #ffffff;
+            overflow-x: hidden;
+        }
+        
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: 
+                radial-gradient(circle at 20% 80%, rgba(120, 119, 198, 0.3) 0%, transparent 50%),
+                radial-gradient(circle at 80% 20%, rgba(255, 119, 198, 0.15) 0%, transparent 50%);
+            pointer-events: none;
+            z-index: -1;
+        }
+        
+        .navbar {
+            background: rgba(13, 17, 30, 0.9);
+            backdrop-filter: blur(20px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 1rem 0;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        
+        .nav-container { display: flex; justify-content: space-between; align-items: center; max-width: 1200px; margin: 0 auto; padding: 0 2rem; }
+        
+        .logo { display: flex; align-items: center; gap: 0.5rem; font-size: 1.5rem; font-weight: bold; color: #64ffda; }
+        .logo-icon { font-size: 2rem; }
+        
+        .nav-links { display: flex; list-style: none; gap: 2rem; }
+        .nav-link { color: #ffffff; text-decoration: none; padding: 0.5rem 1rem; border-radius: 8px; transition: all 0.3s; }
+        .nav-link:hover, .nav-link.active { background: rgba(100, 255, 218, 0.1); color: #64ffda; }
+        
+        .content-section { max-width: 1200px; margin: 0 auto; padding: 2rem; }
+        .section { display: none; }
+        .section.active { display: block; }
+        
+        .card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 2rem;
+            margin: 1rem 0;
+            backdrop-filter: blur(10px);
+        }
+        
+        .highlight { color: #64ffda; font-weight: bold; }
+        
+        .info-panel { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem; margin: 2rem 0; }
+        
+        .info-card {
+            background: rgba(100, 255, 218, 0.05);
+            border: 1px solid rgba(100, 255, 218, 0.2);
+            border-radius: 8px;
+            padding: 1.5rem;
+        }
+        
+        .info-card h4 { color: #64ffda; margin-bottom: 0.5rem; }
+        
+        .btn {
+            background: linear-gradient(135deg, #64ffda, #00bfa5);
+            color: #000;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin: 0.5rem;
+            transition: all 0.3s;
+        }
+        
+        .btn:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(100, 255, 218, 0.4); }
+        .btn-secondary { background: rgba(255, 255, 255, 0.1); color: #ffffff; }
+        
+        .mt-4 { margin-top: 1.5rem; }
+        
+        .data-controls {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+            align-items: center;
+            margin: 1rem 0;
+        }
+        
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+        
+        .form-group label { font-weight: bold; color: #64ffda; }
+        
+        .form-group input, .form-group select {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 6px;
+            padding: 8px 12px;
+            color: #ffffff;
+            min-width: 150px;
+        }
+        
+        #statistics {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin: 1.5rem 0;
+        }
+        
+        #statistics .info-card .highlight { font-size: 1.5rem; color: #64ffda; }
+        
+        .table-container {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            overflow: hidden;
+            margin: 1rem 0;
+        }
+        
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
+        th { background: rgba(100, 255, 218, 0.1); color: #64ffda; font-weight: bold; }
+        tbody tr:hover { background: rgba(255, 255, 255, 0.05); }
+        
+        #planet-chart { background: rgba(255, 255, 255, 0.05); border-radius: 8px; margin: 1rem 0; }
+
+        /* 3D Visualization Styles */
+        #canvas-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            display: none;
+        }
+
+        #canvas-container.active { display: block; }
+
+        #ui-container {
+            position: fixed;
+            top: 100px;
+            left: 20px;
+            width: 300px;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 10px;
+            padding: 20px;
+            z-index: 100;
+            display: none;
+        }
+
+        #ui-container.active { display: block; }
+
+        #ui-container h2 { color: #64ffda; margin-bottom: 20px; }
+
+        .slider-container {
+            margin-bottom: 20px;
+        }
+
+        .slider-container label {
+            display: block;
+            margin-bottom: 5px;
+            color: #ccc;
+        }
+
+        .slider-container input[type="range"] {
+            width: 100%;
+            margin-bottom: 10px;
+        }
+
+        .slider-container select {
+            width: 100%;
+            padding: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 5px;
+            color: #fff;
+        }
+
+        .mt-3 { margin-top: 15px; }
+
+        #planet-info {
+            position: fixed;
+            top: 100px;
+            right: 20px;
+            width: 280px;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(100, 255, 218, 0.3);
+            border-radius: 10px;
+            padding: 20px;
+            display: none;
+            z-index: 100;
+        }
+
+        #planet-info h2 { color: #64ffda; margin-bottom: 15px; }
+        #planet-info p { margin-bottom: 8px; }
+
+        #stats h3 { color: #64ffda; margin-bottom: 10px; }
+        
+        @media (max-width: 768px) {
+            .nav-links { flex-direction: column; gap: 0.5rem; }
+            .data-controls { flex-direction: column; align-items: stretch; }
+            .info-panel { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <div class="logo">
+                <span class="logo-icon"><i class="fas fa-planet-ringed"></i></span>
+                HWO Exoplanet Navigator
+            </div>
+            <ul class="nav-links">
+                <li><a href="#home" class="active nav-link"><i class="fas fa-home"></i> Home</a></li>
+                <li><a href="#about" class="nav-link"><i class="fas fa-info-circle"></i> About HWO</a></li>
+                <li><a href="#data" class="nav-link"><i class="fas fa-table"></i> Data</a></li>
+                <li><a href="#visual" class="nav-link"><i class="fas fa-globe"></i> 3D Visualization</a></li>
+                <li><a href="login.html" class="nav-link"><i class="fas fa-sign-out-alt"></i> Logout</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <div class="content-section">
+        <div id="home" class="section active">
+            <h1>Welcome, Astronomer!</h1>
+            <div class="card">
+                <p>Welcome to the <span class="highlight">Habitable Worlds Observatory (HWO) Exoplanet Navigator</span>, a visualization tool designed to identify which exoplanets will be observable with NASA's future space telescope.</p>
+                <p>This tool helps astronomers and researchers determine the most promising exoplanetary targets for characterization by HWO based on their observability metrics.</p>
+                
+                <div class="info-panel">
+                    <div class="info-card">
+                        <h4><i class="fas fa-bullseye"></i> Mission Objective</h4>
+                        <p>Identify exoplanets within the solar neighborhood that HWO can potentially characterize based on their properties and orbital parameters.</p>
+                    </div>
+                    
+                    <div class="info-card">
+                        <h4><i class="fas fa-star"></i> Key Metrics</h4>
+                        <p>Observability score, distance from Earth, planetary radius, equilibrium temperature, and orbital period.</p>
+                    </div>
+                    
+                    <div class="info-card">
+                        <h4><i class="fas fa-chart-line"></i> Visualization</h4>
+                        <p>Explore exoplanets in 3D space with color-coding indicating their observability potential for HWO.</p>
+                    </div>
+                </div>
+                
+                <div class="mt-4">
+                    <a href="#visual" class="btn nav-link"><i class="fas fa-cube"></i> Launch 3D Explorer</a>
+                    <a href="#data" class="btn btn-secondary nav-link"><i class="fas fa-table"></i> View Data Tables</a>
+                </div>
+            </div>
+        </div>
+
+        <div id="about" class="section">
+            <h1>About the Habitable Worlds Observatory</h1>
+            <div class="card">
+                <p>The <span class="highlight">Habitable Worlds Observatory (HWO)</span> is NASA's next flagship astrophysics mission after the Nancy Grace Roman Space Telescope. It is designed to directly image and characterize Earth-like exoplanets around Sun-like stars.</p>
+                
+                <h3><i class="fas fa-telescope"></i> HWO Capabilities</h3>
+                <ul style="margin-left: 1.5rem; margin-bottom: 1.5rem;">
+                    <li>Direct imaging of exoplanets</li>
+                    <li>Spectroscopic analysis of planetary atmospheres</li>
+                    <li>High-contrast imaging technology</li>
+                    <li>Search for biosignatures on habitable worlds</li>
+                </ul>
+                
+                <h3><i class="fas fa-bullseye"></i> Mission Goals</h3>
+                <ul style="margin-left: 1.5rem; margin-bottom: 1.5rem;">
+                    <li>Identify and characterize potentially habitable exoplanets</li>
+                    <li>Search for signs of life in exoplanetary atmospheres</li>
+                    <li>Advance our understanding of planetary formation and evolution</li>
+                    <li>Determine the frequency of Earth-like worlds</li>
+                </ul>
+            </div>
+        </div>
+
+        <div id="data" class="section">
+            <h1>Exoplanet Data Explorer</h1>
+            <div class="card">
+                <div class="data-controls">
+                    <div class="form-group">
+                        <label for="data-source">Data Source:</label>
+                        <select id="data-source">
+                            <option value="habitable">Habitable Planets (All Types)</option>
+                            <option value="hwo">HWO Filtered (Rocky Planets Only)</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="min-habitability">Min Habitability (%):</label>
+                        <input type="number" id="min-habitability" min="0" max="100" placeholder="0">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="planet-search">Search Planet:</label>
+                        <input type="text" id="planet-search" placeholder="Planet name...">
+                    </div>
+                    
+                    <button onclick="loadPlanetData()" class="btn">Load Data</button>
+                </div>
+                
+                <div id="statistics"></div>
+                
+                <div class="table-container">
+                    <table id="planet-table">
+                        <thead>
+                            <tr>
+                                <th>Planet Name</th>
+                                <th>Habitability Score</th>
+                                <th>Distance (ly)</th>
+                                <th>Rating</th>
+                                <th>Temperature (K)</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                
+                <div id="planet-chart"></div>
+            </div>
+        </div>
+
+        <div id="visual" class="section">
+            <!-- 3D Visualization content is handled by the fixed positioned elements -->
+        </div>
+    </div>
+
+    <!-- 3D Visualization Elements -->
+    <div id="canvas-container"></div>
+
+    <div id="ui-container">
+        <h2>Habitable Planets Explorer</h2>
+        
+        <div class="slider-container">
+            <label for="vis-min-habitability">Min Habitability: <span id="min-hab-value">0</span>%</label>
+            <input type="range" id="vis-min-habitability" min="0" max="100" value="0">
+        </div>
+        
+        <div class="slider-container">
+            <label for="max-distance">Max Distance: <span id="max-dist-value">100</span> light years</label>
+            <input type="range" id="max-distance" min="1" max="100" value="100">
+        </div>
+        
+        <div class="slider-container">
+            <label for="planet-size">Planet Size Scale:</label>
+            <input type="range" id="planet-size" min="1" max="10" value="3">
+        </div>
+        
+        <div class="slider-container">
+            <label for="vis-data-source">Data Source:</label>
+            <select id="vis-data-source">
+                <option value="habitable">Habitable Planets (All Types)</option>
+                <option value="hwo">HWO Filtered (Rocky Planets Only)</option>
+            </select>
+        </div>
+        
+        <button id="apply-filters" class="btn">Apply Filters</button>
+        <button id="reset-view" class="btn btn-secondary">Reset View</button>
+        
+        <div id="stats" class="mt-3">
+            <h3>Statistics</h3>
+            <p>Planets shown: <span id="planet-count">0</span></p>
+            <p id="avg-hab-container" style="display: none;">Avg. habitability: <span id="avg-hab">0</span>%</p>
+        </div>
+    </div>
+
+    <div id="planet-info">
+        <h2 id="info-name">Planet Name</h2>
+        <p>Host Star: <span id="info-host">-</span></p>
+        <p>Habitability: <span id="info-hab">0</span>%</p>
+        <p>Distance: <span id="info-dist">0</span> light years</p>
+        <p>Temperature: <span id="info-temp">0</span> K</p>
+        <p>Rating: <span id="info-rating">0</span>/5</p>
+        <button class="btn btn-secondary mt-2" onclick="hidePlanetInfo()">Close</button>
+    </div>
+
+    <script>
+        let exoplanetApp = null;
+
+        // Navigation
+        document.querySelectorAll('.nav-link').forEach(link => {
+            link.addEventListener('click', (e) => {
+                if (link.getAttribute('href').startsWith('#')) {
+                    e.preventDefault();
+                    const target = link.getAttribute('href').substring(1);
+                    showSection(target);
+                    
+                    document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+                    link.classList.add('active');
+                }
+            });
+        });
+
+        function showSection(sectionId) {
+            document.querySelectorAll('.section').forEach(section => section.classList.remove('active'));
+            document.getElementById(sectionId).classList.add('active');
+            
+            // Handle 3D visualization
+            const canvas = document.getElementById('canvas-container');
+            const ui = document.getElementById('ui-container');
+            
+            if (sectionId === 'visual') {
+                canvas.classList.add('active');
+                ui.classList.add('active');
+                if (!exoplanetApp) {
+                    exoplanetApp = new ExoplanetApp();
+                }
+            } else {
+                canvas.classList.remove('active');
+                ui.classList.remove('active');
+            }
+        }
+
+        // Load planet data (for data section)
+        async function loadPlanetData() {
+            const source = document.getElementById('data-source').value;
+            const minHab = document.getElementById('min-habitability').value;
+            const search = document.getElementById('planet-search').value;
+            
+            let url = `/api/planets?source=${source}`;
+            if (minHab) url += `&min_score=${minHab}`;
+            if (search) url += `&search=${encodeURIComponent(search)}`;
+            
+            try {
+                // Load statistics
+                const statsResponse = await fetch(`/api/stats?source=${source}`);
+                const stats = await statsResponse.json();
+                displayStatistics(stats);
+                
+                // Load planet data
+                const planetsResponse = await fetch(url);
+                const planets = await planetsResponse.json();
+                displayPlanetTable(planets);
+                
+                // Load visualization
+                const chartResponse = await fetch(`/api/visualize?source=${source}&type=rating_distribution`);
+                const chartData = await chartResponse.json();
+                Plotly.newPlot('planet-chart', JSON.parse(chartData).data, JSON.parse(chartData).layout, {responsive: true});
+                
+            } catch (error) {
+                console.error('Error loading data:', error);
+            }
+        }
+
+        function displayStatistics(stats) {
+            const statsContainer = document.getElementById('statistics');
+            let habitabilityCard = '';
+            
+            // Only show habitability for habitable planets dataset
+            if (stats.source === 'habitable' && stats.average_habitability) {
+                habitabilityCard = `
+                    <div class="info-card">
+                        <h4><i class="fas fa-star"></i> Average Habitability</h4>
+                        <p class="highlight">${stats.average_habitability.toFixed(1)}%</p>
+                    </div>
+                `;
+            }
+            
+            statsContainer.innerHTML = `
+                <div class="info-card">
+                    <h4><i class="fas fa-globe"></i> Total Planets</h4>
+                    <p class="highlight">${stats.total_planets || 0}</p>
+                </div>
+                ${habitabilityCard}
+                <div class="info-card">
+                    <h4><i class="fas fa-ruler"></i> Average Distance</h4>
+                    <p class="highlight">${stats.average_distance ? stats.average_distance.toFixed(1) + ' ly' : 'N/A'}</p>
+                </div>
+            `;
+        }
+
+        function displayPlanetTable(planets) {
+            const tbody = document.querySelector('#planet-table tbody');
+            tbody.innerHTML = '';
+            
+            planets.forEach(planet => {
+                const row = document.createElement('tr');
+                const planetName = planet['Planet Name'] || planet['pl_name'] || 'Unknown';
+                const habitability = planet['Habitability Score'] || 'N/A';
+                const distance = planet['Distance (light years)'] || planet['sy_dist'] || 'N/A';
+                const rating = planet['Rating (out of 5)'] || 'N/A';
+                const temperature = planet['Temperature (K)'] || planet['pl_eqt'] || 'N/A';
+                
+                row.innerHTML = `
+                    <td>${planetName}</td>
+                    <td>${habitability}</td>
+                    <td>${distance}</td>
+                    <td>${rating}</td>
+                    <td>${temperature}</td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+
+        // 3D Visualization Class
+        class ExoplanetApp {
+            constructor() {
+                this.scene = null;
+                this.camera = null;
+                this.renderer = null;
+                this.controls = null;
+                this.planets = [];
+                this.selectedPlanet = null;
+                this.currentData = [];
+                
+                this.init();
+                this.setupUI();
+                this.loadInitialData();
+            }
+
+            init() {
+                // Scene setup
+                this.scene = new THREE.Scene();
+                this.scene.background = new THREE.Color(0x000011);
+                
+                // Camera setup
+                this.camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 10000);
+                this.camera.position.set(0, 50, 150);
+                
+                // Renderer setup
+                this.renderer = new THREE.WebGLRenderer({ antialias: true });
+                this.renderer.setSize(window.innerWidth, window.innerHeight);
+                this.renderer.shadowMap.enabled = true;
+                this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+                document.getElementById('canvas-container').appendChild(this.renderer.domElement);
+                
+                // Controls setup
+                this.controls = new THREE.OrbitControls(this.camera, this.renderer.domElement);
+                this.controls.enableDamping = true;
+                this.controls.dampingFactor = 0.05;
+                this.controls.enableZoom = true;
+                
+                // Lighting
+                const ambientLight = new THREE.AmbientLight(0x404040, 0.4);
+                this.scene.add(ambientLight);
+                
+                const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+                directionalLight.position.set(100, 100, 50);
+                directionalLight.castShadow = true;
+                this.scene.add(directionalLight);
+                
+                // Add starfield
+                this.addStarfield();
+                
+                // Handle window resize
+                window.addEventListener('resize', this.onWindowResize.bind(this));
+                
+                // Start animation loop
+                this.animate();
+            }
+
+            addStarfield() {
+                const starGeometry = new THREE.BufferGeometry();
+                const starMaterial = new THREE.PointsMaterial({ color: 0xffffff, size: 2 });
+                
+                const starVertices = [];
+                for (let i = 0; i < 10000; i++) {
+                    const x = (Math.random() - 0.5) * 2000;
+                    const y = (Math.random() - 0.5) * 2000;
+                    const z = (Math.random() - 0.5) * 2000;
+                    starVertices.push(x, y, z);
+                }
+                
+                starGeometry.setAttribute('position', new THREE.Float32BufferAttribute(starVertices, 3));
+                const stars = new THREE.Points(starGeometry, starMaterial);
+                this.scene.add(stars);
+            }
+
+            setupUI() {
+                // Slider updates
+                document.getElementById('vis-min-habitability').addEventListener('input', (e) => {
+                    document.getElementById('min-hab-value').textContent = e.target.value;
+                });
+                
+                document.getElementById('max-distance').addEventListener('input', (e) => {
+                    document.getElementById('max-dist-value').textContent = e.target.value;
+                });
+                
+                // Button events
+                document.getElementById('apply-filters').addEventListener('click', () => this.applyFilters());
+                document.getElementById('reset-view').addEventListener('click', () => this.resetView());
+            }
+
+            async loadInitialData() {
+                try {
+                    const response = await fetch('/api/planets?source=habitable');
+                    const data = await response.json();
+                    this.currentData = data;
+                    this.renderPlanets(data);
+                    this.updateStatistics(data);
+                } catch (error) {
+                    console.error('Error loading data:', error);
+                    // Use mock data for standalone version
+                    this.currentData = this.getMockData();
+                    this.renderPlanets(this.currentData);
+                    this.updateStatistics(this.currentData);
+                }
+            }
+
+            getMockData() {
+                return [
+                    { 'Planet Name': 'Kepler-442b', 'Habitability Score': 97, 'Distance (light years)': 1206, 'Rating (out of 5)': 4.5, 'Temperature (K)': 233, 'Right Ascension (degrees)': 289.78, 'Declination (degrees)': 43.89 },
+                    { 'Planet Name': 'Kepler-438b', 'Habitability Score': 88, 'Distance (light years)': 640, 'Rating (out of 5)': 4.2, 'Temperature (K)': 276, 'Right Ascension (degrees)': 291.67, 'Declination (degrees)': 43.27 },
+                    { 'Planet Name': 'Proxima Centauri b', 'Habitability Score': 85, 'Distance (light years)': 4.24, 'Rating (out of 5)': 4.0, 'Temperature (K)': 234, 'Right Ascension (degrees)': 217.43, 'Declination (degrees)': -62.68 },
+                    { 'Planet Name': 'TRAPPIST-1e', 'Habitability Score': 82, 'Distance (light years)': 39.5, 'Rating (out of 5)': 4.1, 'Temperature (K)': 251, 'Right Ascension (degrees)': 346.62, 'Declination (degrees)': -5.04 },
+                    { 'Planet Name': 'TOI-715b', 'Habitability Score': 79, 'Distance (light years)': 137, 'Rating (out of 5)': 3.9, 'Temperature (K)': 289, 'Right Ascension (degrees)': 123.45, 'Declination (degrees)': 12.34 }
+                ];
+            }
+
+            renderPlanets(planetData) {
+                // Clear existing planets
+                this.planets.forEach(planetObj => {
+                    this.scene.remove(planetObj.mesh);
+                });
+                this.planets = [];
+                
+                planetData.forEach((planet, index) => {
+                    const habitability = planet['Habitability Score'] || 50;
+                    const distance = planet['Distance (light years)'] || planet['sy_dist'] || 50;
+                    const ra = planet['Right Ascension (degrees)'] || Math.random() * 360;
+                    const dec = planet['Declination (degrees)'] || (Math.random() - 0.5) * 180;
+                    
+                    // Convert spherical to cartesian coordinates
+                    const radius = Math.min(distance * 2, 500);
+                    const theta = (ra * Math.PI) / 180;
+                    const phi = ((90 - dec) * Math.PI) / 180;
+                    
+                    const x = radius * Math.sin(phi) * Math.cos(theta);
+                    const y = radius * Math.cos(phi);
+                    const z = radius * Math.sin(phi) * Math.sin(theta);
+                    
+                    // Planet size based on habitability
+                    const size = Math.max(habitability / 20, 2);
+                    
+                    // Color based on habitability
+                    const hue = (habitability / 100) * 0.3; // Green for high, red for low
+                    const color = new THREE.Color().setHSL(hue, 0.8, 0.6);
+                    
+                    // Create planet
+                    const geometry = new THREE.SphereGeometry(size, 16, 16);
+                    const material = new THREE.MeshLambertMaterial({ color: color });
+                    const mesh = new THREE.Mesh(geometry, material);
+                    
+                    mesh.position.set(x, y, z);
+                    mesh.userData = { planetData: planet, index: index };
+                    
+                    this.scene.add(mesh);
+                    this.planets.push({ mesh: mesh, data: planet });
+                });
+                
+                // Add click interaction
+                this.setupRaycaster();
+            }
+
+            setupRaycaster() {
+                const raycaster = new THREE.Raycaster();
+                const mouse = new THREE.Vector2();
+                
+                this.renderer.domElement.addEventListener('click', (event) => {
+                    mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+                    mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+                    
+                    raycaster.setFromCamera(mouse, this.camera);
+                    const intersects = raycaster.intersectObjects(this.planets.map(p => p.mesh));
+                    
+                    if (intersects.length > 0) {
+                        const clickedPlanet = intersects[0].object;
+                        this.selectPlanet(clickedPlanet);
+                        this.showPlanetInfo(clickedPlanet.userData.planetData);
+                    }
+                });
+            }
+
+            selectPlanet(planet) {
+                // Reset previous selection
+                if (this.selectedPlanet) {
+                    this.selectedPlanet.material.emissive.setHex(0x000000);
+                }
+                
+                // Highlight selected planet
+                planet.material.emissive.setHex(0x444444);
+                this.selectedPlanet = planet;
+            }
+
+            showPlanetInfo(planetData) {
+                const infoPanel = document.getElementById('planet-info');
+                
+                const planetName = planetData['Planet Name'] || planetData['pl_name'] || 'Unknown';
+                const hostStar = planetData['Host Star'] || planetData['hostname'] || 'Unknown';
+                const habitability = planetData['Habitability Score'] || 'N/A';
+                const distance = planetData['Distance (light years)'] || planetData['sy_dist'] || 'N/A';
+                const temperature = planetData['Temperature (K)'] || planetData['pl_eqt'] || 'N/A';
+                const rating = planetData['Rating (out of 5)'] || 'N/A';
+                
+                document.getElementById('info-name').textContent = planetName;
+                document.getElementById('info-host').textContent = hostStar;
+                document.getElementById('info-hab').textContent = habitability;
+                document.getElementById('info-dist').textContent = this.formatDistance(distance);
+                document.getElementById('info-temp').textContent = this.formatTemperature(temperature);
+                document.getElementById('info-rating').textContent = rating;
+                
+                infoPanel.style.display = 'block';
+            }
+
+            updateStatistics(planetsData) {
+                const count = planetsData.length;
+                let totalHab = 0;
+                let validHabCount = 0;
+                
+                planetsData.forEach(planet => {
+                    const hab = planet['Habitability Score'];
+                    if (hab && !isNaN(hab)) {
+                        totalHab += hab;
+                        validHabCount++;
+                    }
+                });
+                
+                const avgHab = validHabCount > 0 ? totalHab / validHabCount : 0;
+                
+                document.getElementById('planet-count').textContent = count;
+                
+                // Only show habitability stats if we have valid data
+                const habContainer = document.getElementById('avg-hab-container');
+                if (validHabCount > 0) {
+                    document.getElementById('avg-hab').textContent = this.formatNumber(avgHab);
+                    habContainer.style.display = 'block';
+                } else {
+                    habContainer.style.display = 'none';
+                }
+            }
+
+            formatDistance(distance) {
+                if (distance === 'N/A' || distance === null) return 'N/A';
+                return parseFloat(distance).toFixed(1) + ' ly';
+            }
+
+            formatTemperature(temp) {
+                if (temp === 'N/A' || temp === null) return 'N/A';
+                return parseFloat(temp).toFixed(0) + ' K';
+            }
+
+            formatNumber(num) {
+                return parseFloat(num).toFixed(1);
+            }
+
+            async applyFilters() {
+                const source = document.getElementById('vis-data-source').value;
+                const minHab = document.getElementById('vis-min-habitability').value;
+                const maxDist = document.getElementById('max-distance').value;
+                
+                try {
+                    let url = `/api/planets?source=${source}`;
+                    if (minHab > 0) url += `&min_score=${minHab}`;
+                    if (maxDist < 100) url += `&max_distance=${maxDist}`;
+                    
+                    const response = await fetch(url);
+                    const data = await response.json();
+                    this.currentData = data;
+                    this.renderPlanets(data);
+                    this.updateStatistics(data);
+                } catch (error) {
+                    console.error('Error applying filters:', error);
+                    // Filter mock data locally
+                    let filteredData = this.getMockData();
+                    if (minHab > 0) {
+                        filteredData = filteredData.filter(p => p['Habitability Score'] >= minHab);
+                    }
+                    if (maxDist < 100) {
+                        filteredData = filteredData.filter(p => p['Distance (light years)'] <= maxDist);
+                    }
+                    this.currentData = filteredData;
+                    this.renderPlanets(filteredData);
+                    this.updateStatistics(filteredData);
+                }
+            }
+
+            resetView() {
+                this.camera.position.set(0, 50, 150);
+                this.controls.target.set(0, 0, 0);
+                this.controls.update();
+                
+                if (this.selectedPlanet) {
+                    this.selectedPlanet.material.emissive.setHex(0x000000);
+                    this.selectedPlanet = null;
+                }
+                
+                document.getElementById('planet-info').style.display = 'none';
+            }
+
+            onWindowResize() {
+                this.camera.aspect = window.innerWidth / window.innerHeight;
+                this.camera.updateProjectionMatrix();
+                this.renderer.setSize(window.innerWidth, window.innerHeight);
+            }
+
+            animate() {
+                requestAnimationFrame(this.animate.bind(this));
+                
+                // Update controls
+                this.controls.update();
+                
+                // Rotate planets
+                this.planets.forEach((planetObj, index) => {
+                    planetObj.mesh.rotation.y += 0.01 + (index * 0.001);
+                });
+                
+                // Render scene
+                this.renderer.render(this.scene, this.camera);
+            }
+        }
+
+        // Global functions for UI
+        function hidePlanetInfo() {
+            document.getElementById('planet-info').style.display = 'none';
+        }
+
+        // Load initial data
+        window.addEventListener('load', () => {
+            loadPlanetData();
+        });
+
+        console.log("Exoplanet Navigator initialized");
+    </script>
+</body>
+</html>

@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Exoplanet Visualization</title>
+    <style>
+        body { 
+            margin: 0; 
+            overflow: hidden; 
+            background: #000; 
+            font-family: Arial, sans-serif;
+        }
+        #canvas-container { 
+            position: absolute; 
+            width: 100%; 
+            height: 100%; 
+        }
+        #ui-container { 
+            position: absolute; 
+            top: 20px; 
+            left: 20px; 
+            background: rgba(0,0,0,0.8); 
+            padding: 20px; 
+            border-radius: 10px; 
+            color: #fff;
+            z-index: 1000;
+        }
+        #planet-info { 
+            position: absolute; 
+            bottom: 20px; 
+            right: 20px; 
+            background: rgba(0,0,0,0.8); 
+            padding: 20px; 
+            border-radius: 10px; 
+            color: #fff; 
+            display: none;
+            z-index: 1000;
+        }
+        select, button {
+            background: #333;
+            color: white;
+            padding: 5px 10px;
+            border: none;
+            border-radius: 5px;
+            margin: 5px 0;
+            cursor: pointer;
+        }
+        button:hover {
+            background: #444;
+        }
+        .stats {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid #444;
+        }
+    </style>
+</head>
+<body>
+    <div id="canvas-container"></div>
+    <div id="ui-container">
+        <h2>Exoplanet Navigator</h2>
+        <div>
+            <label for="data-source">Data Source:</label>
+            <select id="data-source" onchange="loadPlanetData()">
+                <option value="units">Habitable Planets</option>
+                <option value="hwo">HWO Filtered Planets</option>
+            </select>
+        </div>
+        <button onclick="resetView()">Reset View</button>
+        <div class="stats">
+            <p>Planets shown: <span id="planet-count">0</span></p>
+        </div>
+    </div>
+    
+    <div id="planet-info">
+        <h3 id="planet-name">Planet Name</h3>
+        <p>Host Star: <span id="host-star">-</span></p>
+        <p>Distance: <span id="distance">-</span> light years</p>
+        <p>Temperature: <span id="temperature">-</span> K</p>
+        <p>Radius: <span id="radius">-</span> Earth radii</p>
+    </div>
+
+    <!-- Three.js library -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.132.2/build/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.132.2/examples/js/controls/OrbitControls.js"></script>
+    <script>
+        let scene, camera, renderer, controls;
+        let planets = [];
+        
+        // Initialize Three.js
+        function init() {
+            // Create scene
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x000000); // Set black background
+            
+            // Create camera with adjusted parameters for better view
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(100, 50, 100);
+            
+            // Create renderer with better quality settings
+            renderer = new THREE.WebGLRenderer({ 
+                antialias: true,
+                powerPreference: "high-performance"
+            });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            document.getElementById('canvas-container').appendChild(renderer.domElement);
+            
+            // Add orbit controls with better settings
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.minDistance = 20;
+            controls.maxDistance = 300;
+            
+            // Add ambient light for better visibility
+            const ambientLight = new THREE.AmbientLight(0x404040);
+            scene.add(ambientLight);
+
+            // Create a better looking sun
+            const sunGeometry = new THREE.SphereGeometry(5, 32, 32);
+            const sunMaterial = new THREE.MeshBasicMaterial({ 
+                color: 0xffaa33,
+                transparent: true,
+                opacity: 0.9
+            });
+            const sun = new THREE.Mesh(sunGeometry, sunMaterial);
+            sun.position.set(0, 0, 0);
+            scene.add(sun);
+
+            // Add sun glow
+            const sunLight = new THREE.PointLight(0xffaa33, 1.5, 500);
+            sunLight.position.set(0, 0, 0);
+            scene.add(sunLight);
+            
+            // Load planet data
+            loadPlanetData();
+            
+            // Add event listeners
+            window.addEventListener('resize', onWindowResize);
+            renderer.domElement.addEventListener('pointerdown', onPointerDown);
+            
+            // Add filter button listener
+            document.getElementById('apply-filters').addEventListener('click', loadPlanetData);
+            
+            // Add reset view button listener
+            document.getElementById('reset-view').addEventListener('click', () => {
+                camera.position.set(100, 50, 100);
+                controls.target.set(0, 0, 0);
+            });
+
+            // Initialize sliders
+            document.getElementById('min-habitability').addEventListener('input', function() {
+                document.getElementById('min-hab-value').textContent = this.value;
+            });
+            
+            document.getElementById('max-distance').addEventListener('input', function() {
+                document.getElementById('max-dist-value').textContent = this.value;
+            });
+            
+            // Load initial data
+            loadPlanetData();
+        }
+        
+        // Load planet data from backend
+        function loadPlanetData() {
+            // Get current filter values
+            const minHab = parseFloat(document.getElementById('min-habitability').value);
+            const maxDist = parseFloat(document.getElementById('max-distance').value);
+            const source = document.getElementById('data-source') ? document.getElementById('data-source').value : 'units';
+            
+            // Fetch data with filters applied
+            fetch(`http://localhost:5000/planets?source=${source}&min_score=${minHab}&max_distance=${maxDist}`)
+                .then(response => response.json())
+                .then(data => {
+                    console.log('Loaded planets:', data.length); // Debug info
+                    
+                    // Clear existing planets
+                    planets.forEach(p => scene.remove(p.mesh));
+                    planets = [];
+
+                    // Update planet count in UI
+                    document.getElementById('planet-count').textContent = data.length;
+                    
+                    // Calculate average habitability
+                    const avgHab = data.reduce((sum, p) => sum + (p['Habitability Score'] || 0), 0) / data.length;
+                    document.getElementById('avg-hab').textContent = avgHab.toFixed(1);
+                    
+                    // Arrange planets in a spiral to avoid overlapping
+                    const spiralSpacing = 15; // Space between spiral arms
+                    const radiusGrowth = 8; // How much the spiral grows per revolution
+                    
+                    data.forEach((planetData, i) => {
+                        const habitability = planetData['Habitability Score'] || 50;
+                        // Scale radius based on planet size slider
+                        const baseRadius = (planetData['Radius (Earth radii)'] || planetData['pl_rade'] || 1);
+                        const sizeScale = document.getElementById('planet-size').value;
+                        const radius = baseRadius * (sizeScale / 2);
+                        
+                        // Color based on habitability (green for high, red for low)
+                        const hue = (habitability / 100) * 0.3; // Maps 0-100 to 0-0.3 (red to green)
+                        const color = new THREE.Color().setHSL(hue, 0.8, 0.5);
+
+                        const geometry = new THREE.SphereGeometry(radius, 32, 32);
+                        const material = new THREE.MeshPhongMaterial({ 
+                            color: color, 
+                            shininess: 30,
+                            emissive: new THREE.Color(0x111111) // Slight glow
+                        });
+                        const planet = new THREE.Mesh(geometry, material);
+
+                        // Spiral arrangement
+                        const angle = i * 0.5; // Reduced angle increment for tighter spiral
+                        const spiralRadius = (angle * radiusGrowth);
+                        planet.position.x = Math.cos(angle) * spiralRadius;
+                        planet.position.z = Math.sin(angle) * spiralRadius;
+                        planet.position.y = 0;
+
+                        scene.add(planet);
+
+                        planet.userData = { planetData };
+                        planets.push({ mesh: planet, data: planetData, habitability });
+                    });
+                })
+                .catch(error => {
+                    console.error('Error loading planet data:', error);
+                });
+        }
+
+        function onPointerDown(event) {
+            // Calculate mouse position in normalized device coordinates
+            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = - (event.clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(mouse, camera);
+
+            const intersects = raycaster.intersectObjects(planets.map(p => p.mesh));
+            if (intersects.length > 0) {
+                const planetMesh = intersects[0].object;
+                showPlanetInfo(planetMesh.userData.planetData);
+                highlightPlanet(planetMesh);
+            }
+        }
+
+        // Show planet information panel
+        function showPlanetInfo(planetData) {
+            document.getElementById('planet-info').style.display = 'block';
+            document.getElementById('info-name').textContent = planetData['Planet Name'] || planetData['pl_name'] || 'Unknown';
+            document.getElementById('info-host').textContent = planetData['Host Star'] || planetData['hostname'] || 'Unknown';
+            document.getElementById('info-hab').textContent = planetData['Habitability Score'] || 'N/A';
+            document.getElementById('info-dist').textContent = planetData['Distance (light years)'] || planetData['sy_dist'] || 'N/A';
+            document.getElementById('info-temp').textContent = planetData['Temperature (K)'] || planetData['pl_eqt'] || 'N/A';
+            document.getElementById('info-rating').textContent = planetData['Rating (out of 5)'] || 'N/A';
+        }
+        
+        // Highlight selected planet
+        function highlightPlanet(planet) {
+            // Reset previous selection
+            if (selectedPlanet) {
+                selectedPlanet.material.emissive.set(0x000000);
+            }
+            
+            // Highlight new selection
+            planet.material.emissive.set(0x444444);
+            selectedPlanet = planet;
+            
+            // Focus camera on planet
+            controls.target.copy(planet.position);
+        }
+        
+        // Handle window resize
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+        
+        // Animate planets along orbits
+        function animate() {
+            requestAnimationFrame(animate);
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+        
+        // Initialize the application
+        init();
+        animate();
+    </script>
+</body>
+</html>
